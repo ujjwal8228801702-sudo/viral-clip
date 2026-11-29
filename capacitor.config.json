@@ -1,0 +1,6 @@
+{
+  "appId": "com.viralclip.app",
+  "appName": "Viral Clip",
+  "webDir": "www",
+  "android": { "allowMixedContent": true }
+}
