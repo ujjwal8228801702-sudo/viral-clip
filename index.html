@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viral Clip</title>
+<style>
+:root{--bg:#14161a;--card:#1e2128;--ink:#f2f0ea;--mute:#9aa0aa;--acc:#ffb703;--err:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:20px 16px 40px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;max-width:520px}
+h1{font-size:26px;margin:8px 0 4px}
+p.sub{color:var(--mute);margin:0 0 20px}
+label{display:block;color:var(--mute);font-size:14px;margin:16px 0 6px}
+input[type=text]{width:100%;padding:14px;border-radius:10px;border:1px solid #333a45;background:var(--card);color:var(--ink);font-size:16px}
+.row{display:flex;gap:10px}
+.opt{flex:1;padding:14px;text-align:center;border-radius:10px;border:2px solid #333a45;background:var(--card)}
+.opt.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+label.chk{display:flex;gap:10px;align-items:center;margin-top:16px;color:var(--ink);font-size:16px}
+button{width:100%;margin-top:20px;padding:16px;border:0;border-radius:10px;background:var(--acc);color:#14161a;font-size:17px;font-weight:700}
+button:disabled{opacity:.5}
+button.ghost{background:var(--card);color:var(--ink);margin-top:10px}
+#st{margin-top:16px;color:var(--mute)} #st.err{color:var(--err)}
+video{width:100%;margin-top:16px;border-radius:10px;background:#000;max-height:70vh}
+.res{margin-top:8px}.res b{display:block}
+details{margin-top:28px;color:var(--mute)}
+</style>
+</head>
+<body>
+<h1>Viral Clip</h1>
+<p class="sub">Video ka link daalo, sabse viral hissa apne aap kat jayega.</p>
+
+<label>Video ka link</label>
+<input type="text" id="url" placeholder="https://youtube.com/watch?v=..." inputmode="url">
+
+<label>Clip kitni lambi?</label>
+<div class="row">
+  <div class="opt on" data-d="30">30 second</div>
+  <div class="opt" data-d="60">1 minute</div>
+</div>
+
+<label class="chk"><input type="checkbox" id="vert" checked> Shorts format (9:16 vertical)</label>
+
+<button id="go">Clip banao</button>
+<div id="st"></div>
+<div id="out"></div>
+
+<details>
+  <summary>Server ki setting</summary>
+  <label>Server ka link (jahan backend chal raha hai)</label>
+  <input type="text" id="srv" placeholder="https://mera-server.onrender.com" inputmode="url">
+</details>
+
+<script>
+const $=id=>document.getElementById(id);
+let dur=30;
+$("srv").value=localStorage.getItem("srv")||"";
+document.querySelectorAll(".opt").forEach(o=>o.onclick=()=>{
+  document.querySelectorAll(".opt").forEach(x=>x.classList.remove("on"));
+  o.classList.add("on"); dur=+o.dataset.d;
+});
+function status(t,err){$("st").textContent=t;$("st").className=err?"err":"";}
+$("go").onclick=async()=>{
+  const srv=$("srv").value.trim().replace(/\/$/,"");
+  const url=$("url").value.trim();
+  if(!srv){document.querySelector("details").open=true;return status("Pehle neeche Server ka link daalo.",1);}
+  if(!url) return status("Video ka link daalo.",1);
+  localStorage.setItem("srv",srv);
+  $("go").disabled=true; $("out").innerHTML="";
+  status("Clip ban rahi hai... 1-3 minute lag sakte hain.");
+  try{
+    const r=await fetch(srv+"/clip",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url,duration:dur,vertical:$("vert").checked})});
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||"Kuch gadbad hui");
+    const full=srv+d.url;
+    status(d.ai?"Clip taiyaar hai!":"Clip taiyaar hai. (AI key ya captions nahi mile, isliye hissa andaaze se chuna gaya.)");
+    $("out").innerHTML=`<video src="${full}" controls playsinline></video>
+      <div class="res"><b>${d.title||""}</b>${d.reason||""}<br>Shuruaat: ${d.start} second se</div>
+      <button class="ghost" onclick="window.open('${full}','_system')">Download / Share</button>`;
+  }catch(e){status(e.message,1);}
+  $("go").disabled=false;
+};
+</script>
+</body>
+</html>
