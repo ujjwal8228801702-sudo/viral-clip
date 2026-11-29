@@ -57,16 +57,17 @@ def clip(r: Req):
     if r.duration not in (30, 60): raise HTTPException(400, "Duration 30 ya 60 second honi chahiye.")
     jid = uuid.uuid4().hex[:10]; tmp = f"/tmp/{jid}"; os.makedirs(tmp)
     try:
-        p = subprocess.run(["yt-dlp", "--no-playlist", "-f", "best[height<=720][ext=mp4]/best[height<=720]/best",
+        p = subprocess.run(["yt-dlp", "--no-playlist", "--js-runtimes", "deno",
+            "--remote-components", "ejs:github",
+            "-f", "best[height<=720][ext=mp4]/best[height<=720]/best",
             "--write-subs", "--write-auto-subs", "--sub-langs", "hi.*,en.*", "--sub-format", "vtt",
             "--print", "duration", "--no-simulate", "-o", f"{tmp}/v.%(ext)s", r.url],
             capture_output=True, text=True, timeout=600)
         vids = [f for f in glob.glob(f"{tmp}/v.*") if not f.endswith(".vtt")]
         if p.returncode != 0 or not vids:
-            # yt-dlp stderr is captured above, so explicitly write the diagnostic to Render logs.
             print(f"yt-dlp failed (exit={p.returncode}); stderr: {p.stderr[-4000:]}", flush=True)
             print(f"yt-dlp stdout: {p.stdout[-1000:]}", flush=True)
-            raise HTTPException(400, "Video download nahi hua. Render Logs mein yt-dlp error dekhein.")
+            raise HTTPException(400, "Video download nahi hua. YouTube ne request block ki ho sakti hai; Render Logs dekhein.")
         try: total = float(p.stdout.strip().splitlines()[0])
         except Exception:
             print(f"Could not parse yt-dlp duration; stdout: {p.stdout[-1000:]}", flush=True)
