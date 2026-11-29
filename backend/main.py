@@ -62,14 +62,20 @@ def clip(r: Req):
             "--print", "duration", "--no-simulate", "-o", f"{tmp}/v.%(ext)s", r.url],
             capture_output=True, text=True, timeout=600)
         vids = [f for f in glob.glob(f"{tmp}/v.*") if not f.endswith(".vtt")]
-        if p.returncode != 0 or not vids: raise HTTPException(400, "Video download nahi hua. Link ya source restrictions check karein.")
+        if p.returncode != 0 or not vids:
+            # yt-dlp stderr is captured above, so explicitly write the diagnostic to Render logs.
+            print(f"yt-dlp failed (exit={p.returncode}); stderr: {p.stderr[-4000:]}", flush=True)
+            print(f"yt-dlp stdout: {p.stdout[-1000:]}", flush=True)
+            raise HTTPException(400, "Video download nahi hua. Render Logs mein yt-dlp error dekhein.")
         try: total = float(p.stdout.strip().splitlines()[0])
-        except Exception: raise HTTPException(400, "Video duration read nahi ho payi.")
+        except Exception:
+            print(f"Could not parse yt-dlp duration; stdout: {p.stdout[-1000:]}", flush=True)
+            raise HTTPException(400, "Video duration read nahi ho payi.")
         dur = min(r.duration, int(total))
         subs = glob.glob(f"{tmp}/*.vtt"); lines = parse_vtt(subs[0]) if subs else []
         info = {}
         try: info = pick_with_ai(lines, dur) or {}
-        except Exception: info = {}
+        except Exception as e: print(f"Gemini clip selection failed: {str(e)[:500]}", flush=True)
         start = max(0.0, min(float(info.get("start", total * 0.1)), max(0, total-dur)))
         vf = ["-vf", "crop=ih*9/16:ih,scale=720:1280"] if r.vertical else []
         subprocess.run(["ffmpeg","-y","-ss",str(start),"-i",vids[0],"-t",str(dur),*vf,
